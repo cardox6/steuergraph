@@ -10,6 +10,6 @@
   "call2": [
     {"de": "Hallo, Jonas Weber nochmal.", "en": "Hi, Jonas Weber again.", "cue": "name"},
     {"de": "Ich hatte Ihnen beim letzten Mal versprochen, alles zu schicken. Ist es angekommen?", "en": "Last time I promised to send everything. Has it arrived?", "cue": "status read: call-1 node glows, B004 green, B005 red"},
-    {"de": "Oh, den Fahrtkostennachweis schicke ich heute noch. Danke, tschüss!", "en": "Oh, I'll send the commute proof today. Thanks, bye!", "cue": "anruf_protokollieren"}
+    {"de": "Ach, die Fahrtkosten! Die schicke ich heute noch. Danke, tschüss!", "en": "Oh, the commute costs! I'll send them today. Thanks, bye!", "cue": "anruf_protokollieren"}
   ]
 }
