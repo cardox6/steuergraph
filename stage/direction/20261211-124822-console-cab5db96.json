@@ -1,6 +1,14 @@
 {
   "shots": [
     {
+      "seq": 35,
+      "list": [
+        { "shot": "close", "keys": ["Paragraph:35a"], "span": 420, "at": 0, "ms": 1200 },
+        { "shot": "fit", "keys": ["Paragraph:35a", "Fall:F002", "Beleg:B004"], "span": 360, "at": 1600, "ms": 3200 },
+        { "shot": "wide", "at": 10000, "ms": 4000 }
+      ]
+    },
+    {
       "seq": 47,
       "list": [
         { "shot": "close", "keys": ["Paragraph:9"], "at": 0, "ms": 1300 },
