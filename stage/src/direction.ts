@@ -2,11 +2,13 @@
 //
 // Direction is framing only. It replaces the camera shots of an event; it never
 // adds, removes or changes any other effect, so everything that lights up still
-// comes from a real event.
+// comes from a real event. The one exception is `hide`: it takes a leftover node
+// from a failed rehearsal take out of the replay. It can only remove what the
+// recording holds, never add to it, and the recording itself stays untouched.
 
 import { CAMERA_MS } from './director'
 import { QUIET_MS, ruleShots, type Shot } from './shots'
-import type { StageEvent } from './types'
+import type { Snapshot, StageEvent } from './types'
 
 export interface CameraCue {
   seq: number
@@ -28,6 +30,28 @@ export interface Direction {
   shots?: ShotCue[]
   /** Legacy format: one fit shot per event. */
   camera?: CameraCue[]
+  /** Node keys left over from a failed take; the replay acts as if they never existed. */
+  hide?: string[]
+}
+
+/** The snapshot and events without the hidden nodes, their relationships and their statuses. */
+export function hideNodes(snapshot: Snapshot, events: StageEvent[], hide: string[]): { snapshot: Snapshot; events: StageEvent[] } {
+  if (hide.length === 0) return { snapshot, events }
+  const gone = new Set(hide)
+  const keepRel = (r: [string, string, string]) => !gone.has(r[0]) && !gone.has(r[2])
+  return {
+    snapshot: { nodes: snapshot.nodes.filter((n) => !gone.has(n.key)), rels: snapshot.rels.filter(keepRel) },
+    events: events
+      .filter((e) => !(e.type === 'node_written' && e.node && gone.has(e.node.key)))
+      .map((e) => {
+        if (!e.nodes && !e.rels && !e.states) return e
+        const out = { ...e }
+        if (e.nodes) out.nodes = e.nodes.filter((k) => !gone.has(k))
+        if (e.rels) out.rels = e.rels.filter(keepRel)
+        if (e.states) out.states = Object.fromEntries(Object.entries(e.states).filter(([k]) => !gone.has(k)))
+        return out
+      }),
+  }
 }
 
 /** What the camera does for one event: a shot cue, else a legacy camera cue, else the rule shots. */
@@ -62,6 +86,10 @@ export function validateDirection(dir: Direction, known: Set<string>, seqs: Set<
       done.add(c.seq)
       if (!seqs.has(c.seq)) out.push(`no event with seq ${c.seq}`)
     }
+  }
+  if (dir.hide !== undefined) {
+    if (!isStrings(dir.hide)) out.push('hide must be an array of node keys')
+    else for (const key of dir.hide) if (!known.has(key)) out.push(`hide names ${key}, which this call never had`)
   }
   const shotCues = cues(dir.shots, 'shots')
   const cameraCues = cues(dir.camera, 'camera')
