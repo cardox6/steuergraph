@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { carriedStatus, settledShot, shotsFor, validateDirection } from '../src/direction'
+import { carriedStatus, hideNodes, settledShot, shotsFor, validateDirection } from '../src/direction'
 import { ruleShots, type Shot } from '../src/shots'
 
 const q = { type: 'query', seq: 7, t: 10, endpoint: 'status', nodes: ['Mandant:M002'] } as any
@@ -78,4 +78,48 @@ test('a forward position past several events settles on the last event\u2019s la
 test('a forward position follows a direction override of the last event it passed', () => {
   const list = [{ shot: 'close', keys: ['Mandant:M002'], at: 0, ms: 500 }] as Shot[]
   expect(settledShot([q, q2, q3], 31, { shots: [{ seq: 9, list }] })).toEqual({ ...list[0], at: 0, ms: 0 })
+})
+
+const snap = {
+  nodes: [
+    { key: 'Mandant:M002', label: 'Mandant', caption: 'Jonas Weber' },
+    { key: 'Interaction:old', label: 'Interaction', caption: '11.12.2026' },
+    { key: 'Interaction:stray', label: 'Interaction', caption: '13.12.2026' },
+  ],
+  rels: [['Mandant:M002', 'CALLED', 'Interaction:old'], ['Mandant:M002', 'CALLED', 'Interaction:stray']],
+} as any
+const status = {
+  type: 'query', seq: 3, t: 20, endpoint: 'status',
+  nodes: ['Mandant:M002', 'Interaction:stray', 'Interaction:old'],
+  rels: [['Mandant:M002', 'CALLED', 'Interaction:stray'], ['Mandant:M002', 'CALLED', 'Interaction:old']],
+  states: { 'Interaction:stray': 'x', 'Beleg:B004': 'vorhanden' },
+} as any
+
+test('a hidden node leaves the snapshot with its relationships', () => {
+  const { snapshot } = hideNodes(snap, [status], ['Interaction:stray'])
+  expect(snapshot.nodes.map((n) => n.key)).toEqual(['Mandant:M002', 'Interaction:old'])
+  expect(snapshot.rels).toEqual([['Mandant:M002', 'CALLED', 'Interaction:old']])
+})
+test('a hidden node leaves every event, and nothing else does', () => {
+  const { events } = hideNodes(snap, [status], ['Interaction:stray'])
+  expect(events[0].nodes).toEqual(['Mandant:M002', 'Interaction:old'])
+  expect(events[0].rels).toEqual([['Mandant:M002', 'CALLED', 'Interaction:old']])
+  expect(events[0].states).toEqual({ 'Beleg:B004': 'vorhanden' })
+  expect(events[0].seq).toBe(3)
+})
+test('a node_written event for a hidden node is dropped', () => {
+  const written = { type: 'node_written', seq: 9, t: 50, node: { key: 'Interaction:stray' } } as any
+  expect(hideNodes(snap, [status, written], ['Interaction:stray']).events.map((e) => e.seq)).toEqual([3])
+})
+test('hiding nothing returns the same data', () => {
+  const out = hideNodes(snap, [status], [])
+  expect(out.snapshot).toBe(snap)
+  expect(out.events[0]).toBe(status)
+})
+test('hide must list nodes this call had', () => {
+  expect(validateDirection({ hide: ['Interaction:nope'] }, new Set(['Interaction:stray']), new Set()))
+    .toEqual(['hide names Interaction:nope, which this call never had'])
+  expect(validateDirection({ hide: 'Interaction:stray' as any }, new Set(), new Set()))
+    .toEqual(['hide must be an array of node keys'])
+  expect(validateDirection({ hide: ['Interaction:stray'] }, new Set(['Interaction:stray']), new Set())).toEqual([])
 })

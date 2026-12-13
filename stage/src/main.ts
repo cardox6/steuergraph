@@ -1,6 +1,6 @@
 import './style.css'
 import { Cinema } from './cinema'
-import { carriedStatus, settledShot, shotsFor, validateDirection, type Direction } from './direction'
+import { carriedStatus, hideNodes, settledShot, shotsFor, type Direction, validateDirection } from './direction'
 import { HopStrip, hopTracker } from './hops'
 import type { Point } from './motion'
 import { ReplayClock, dueEvents, notices } from './replay'
@@ -74,7 +74,7 @@ interface CallInfo {
 /** The recorded call, in sync with its audio. Space plays; see the key table in docs/STAGE.md. */
 async function replay(stage: Stage, call: string) {
   const enc = encodeURIComponent(call)
-  const [info, snapshot, events, lines, saved, dir] = await Promise.all([
+  const [info, rawSnapshot, rawEvents, lines, saved, dir] = await Promise.all([
     getJson<CallInfo>(`/calls/${enc}`),
     getJson<Snapshot>(`/calls/${enc}/graph`),
     getJson<StageEvent[]>(`/calls/${enc}/events`),
@@ -83,9 +83,9 @@ async function replay(stage: Stage, call: string) {
     maybeJson<Direction>(`/direction/${enc}.json`),
   ])
   let direction: Direction = dir ?? {}
-  const known = new Set([...snapshot.nodes.map((n) => n.key), ...events.flatMap((e) => (e.type === 'node_written' && e.node ? [e.node.key] : []))])
+  const known = new Set([...rawSnapshot.nodes.map((n) => n.key), ...rawEvents.flatMap((e) => (e.type === 'node_written' && e.node ? [e.node.key] : []))])
   const complaints = (() => {
-    try { return validateDirection(direction, known, new Set(events.map((e) => e.seq))) }
+    try { return validateDirection(direction, known, new Set(rawEvents.map((e) => e.seq))) }
     catch (e) { return [`direction file unreadable: ${e instanceof Error ? e.message : String(e)}`] }
   })()
   if (complaints.length > 0) {
@@ -93,6 +93,7 @@ async function replay(stage: Stage, call: string) {
     // framing only: drop every cue so no override runs
     direction = { carry_status_from: direction.carry_status_from, start_at: direction.start_at }
   }
+  const { snapshot, events } = hideNodes(rawSnapshot, rawEvents, direction.hide ?? [])
   const carried = direction.carry_status_from
     ? carriedStatus(await getJson<StageEvent[]>(`/calls/${encodeURIComponent(direction.carry_status_from)}/events`))
     : undefined

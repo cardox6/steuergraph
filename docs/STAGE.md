@@ -42,7 +42,7 @@ The agent, the API and the stage must all use the same API. If another process a
 ## Turn the calls into video
 
 6. Build the subtitles: `uv run python scripts/subtitles.py <call> --part call1|call2` for each call. This needs `AZURE_TRANSLATOR_KEY` and `AZURE_TRANSLATOR_REGION` in `.env`, from a free-tier Azure AI Translator resource. Each `unscripted: "…"` line is something Jonas said that is not in the script. That line gets no subtitle, so retake the call if it matters. Each `untimed: "…"` line had no speaking state in the log, so its subtitle shows for an estimated span before its transcript. Check that span in the replay.
-7. Create `stage/direction/<call2>.json` containing at least `{"carry_status_from": "<call1>"}`. Call 2 then starts from the statuses call 1 left behind: B004 stays red until Lena reads it as arrived. `start_at` is optional.
+7. Create `stage/direction/<call2>.json` containing at least `{"carry_status_from": "<call1>"}`. Call 2 then starts from the statuses call 1 left behind: B004 stays red until Lena reads it as arrived. `start_at` is optional. If a failed take you forgot to drop left an Interaction node behind, list its key under `"hide"` (for example `"hide": ["Interaction:<id>"]`): the replay then leaves that node, its relationships and its statuses out. The recording stays untouched. Drop failed takes with `scripts/drop_take.py` before the next take, so you rarely need this.
 
    The camera follows default rules: each query closes in on its origin node, then frames every node it lit; each write closes in on the new node and its neighbours; the call ends on a wide shot. A direction file overrides single events. List the shots for an event under `shots`:
 
